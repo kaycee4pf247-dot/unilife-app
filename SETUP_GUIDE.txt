@@ -1,0 +1,218 @@
+// ============================================================
+//  UNILIFE — Full Project Documentation & Setup Guide
+//  READ THIS BEFORE DEPLOYING
+// ============================================================
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ UNILIFE PROJECT STRUCTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+unilife/
+├── client/                      ← React Frontend
+│   ├── public/
+│   │   └── index.html           ← Add Paystack script here
+│   ├── src/
+│   │   ├── firebase.js          ← Firebase client init
+│   │   ├── App.jsx              ← Root component with AuthProvider
+│   │   ├── contexts/
+│   │   │   └── AuthContext.jsx  ← Auth + premium state
+│   │   ├── services/
+│   │   │   └── api.js           ← Backend API calls
+│   │   ├── hooks/
+│   │   │   └── usePaystack.js   ← Paystack integration
+│   │   ├── pages/
+│   │   │   ├── Dashboard.jsx
+│   │   │   ├── Academics.jsx
+│   │   │   ├── Budget.jsx
+│   │   │   ├── Planner.jsx
+│   │   │   └── Profile.jsx
+│   │   └── components/
+│   │       ├── LockOverlay.jsx
+│   │       ├── UpgradeModal.jsx
+│   │       ├── GpaGauge.jsx
+│   │       └── DonutChart.jsx
+│   ├── .env                     ← Client env vars
+│   └── package.json
+│
+└── server/                      ← Node.js Backend
+    ├── index.js                 ← Express app (main file)
+    ├── serviceAccountKey.json   ← Firebase Admin SDK key (NEVER COMMIT)
+    ├── .env                     ← Server env vars (NEVER COMMIT)
+    └── package.json
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ STEP 1: FIREBASE SETUP
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Go to https://console.firebase.google.com
+2. Create a new project: "unilife-prod"
+3. Enable Authentication:
+   - Email/Password provider
+   - Google provider (optional)
+4. Create Firestore Database (production mode)
+5. Download Admin SDK key:
+   Project Settings → Service Accounts → Generate New Private Key
+   → Save as: server/serviceAccountKey.json (GITIGNORE THIS!)
+6. Get client config:
+   Project Settings → Your Apps → Add Web App
+   → Copy firebaseConfig object
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ STEP 2: FIRESTORE SECURITY RULES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Paste into Firebase Console → Firestore → Rules:
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Users can only read/write their own documents
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      // Courses subcollection
+      match /courses/{courseId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // Expenses subcollection
+      match /expenses/{expenseId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+
+      // Tasks subcollection
+      match /tasks/{taskId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+
+    // Payment references: backend-only (no client access)
+    match /payment_references/{refId} {
+      allow read, write: if false; // Admin SDK only
+    }
+  }
+}
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ STEP 3: PAYSTACK SETUP
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+1. Sign up at https://paystack.com
+2. Go to Settings → API Keys & Webhooks
+3. Copy your:
+   - Public Key  → REACT_APP_PAYSTACK_PUBLIC_KEY (frontend)
+   - Secret Key  → PAYSTACK_SECRET_KEY (backend ONLY, never expose)
+4. Add the Paystack inline script to client/public/index.html:
+   <script src="https://js.paystack.co/v1/inline.js"></script>
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ STEP 4: ENVIRONMENT VARIABLES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+── client/.env ──────────────────────────────────────
+REACT_APP_FIREBASE_API_KEY=your_firebase_api_key
+REACT_APP_FIREBASE_AUTH_DOMAIN=yourapp.firebaseapp.com
+REACT_APP_FIREBASE_PROJECT_ID=your_project_id
+REACT_APP_FIREBASE_STORAGE_BUCKET=yourapp.appspot.com
+REACT_APP_FIREBASE_MESSAGING_SENDER_ID=123456789
+REACT_APP_FIREBASE_APP_ID=1:123:web:abc123
+
+REACT_APP_PAYSTACK_PUBLIC_KEY=pk_live_xxxxxxxxxxxxx
+REACT_APP_API_URL=https://your-backend-url.com
+
+── server/.env ──────────────────────────────────────
+PORT=4000
+NODE_ENV=production
+FIREBASE_PROJECT_ID=your_project_id
+PAYSTACK_SECRET_KEY=sk_live_xxxxxxxxxxxxx
+FRONTEND_URL=https://your-frontend-url.com
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ STEP 5: INSTALL DEPENDENCIES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+── Backend (server/) ────────────────────────────────
+npm install express cors helmet express-rate-limit axios firebase-admin dotenv
+
+── Frontend (client/) ───────────────────────────────
+npm install firebase react react-dom
+npm install -D vite @vitejs/plugin-react
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ PAYMENT SECURITY ARCHITECTURE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  User clicks "Upgrade"
+        │
+        ▼
+  Paystack popup opens (frontend)
+  User enters card details
+        │
+        ▼ (Paystack returns reference)
+  Frontend sends ONLY the reference
+  to: POST /api/verify-payment
+        │
+        ▼
+  Backend verifies with Paystack API:
+  GET https://api.paystack.co/transaction/verify/:ref
+        │
+        ▼
+  Backend checks:
+  ✓ txn.status === "success"
+  ✓ txn.amount === expected plan amount
+  ✓ reference not previously used (anti-replay)
+        │
+        ▼
+  Backend updates Firestore atomically:
+  users/{uid}: { isPremium: true, subscriptionExpiry: date }
+  payment_references/{ref}: { uid, usedAt }
+        │
+        ▼
+  Backend sets Firebase Auth custom claims:
+  { isPremium: true, subscriptionExpiry, plan }
+        │
+        ▼
+  Frontend reads updated status from backend
+  NEVER from localStorage ✓
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ DEPLOYMENT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Frontend → Vercel or Firebase Hosting
+  vercel --prod  (in client/)
+
+Backend → Railway, Render, or Google Cloud Run
+  railway up  (in server/)
+  or: render deploy
+
+Database → Firebase Firestore (already cloud-hosted)
+
+Recommended: Set up Paystack webhook at:
+  Paystack Dashboard → Settings → Webhooks
+  URL: https://your-backend.com/api/webhooks/paystack
+  (Validates payments even if user closes browser mid-flow)
+
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ SECURITY CHECKLIST
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+□ serviceAccountKey.json is in .gitignore
+□ server/.env is in .gitignore
+□ PAYSTACK_SECRET_KEY is only in server/.env
+□ Firestore rules deny direct client access to payment_references
+□ Rate limiting is active on all endpoints
+□ Input validation on all POST endpoints
+□ Anti-replay protection via payment_references collection
+□ Premium status verified server-side on every premium API call
+□ HTTPS enforced in production (handled by hosting platform)
+□ CORS locked to your frontend domain only

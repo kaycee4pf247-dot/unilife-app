@@ -1,0 +1,2128 @@
+// ============================================================
+// UNILIFE — University Student Productivity SaaS
+// Full Production-Ready React Application
+// ============================================================
+// BACKEND FILES: See unilife-backend/ folder for Node.js server
+// FIREBASE CONFIG: See firebase-config.js
+// ============================================================
+
+import { useState, useEffect, useCallback, useRef } from "react";
+
+// ─── MOCK DATA & AUTH STATE ────────────────────────────────
+// In production: replace with Firebase Auth + Firestore calls
+const MOCK_USER = {
+  uid: "usr_demo_001",
+  email: "ada@university.edu",
+  displayName: "Ada Okonkwo",
+  isPremium: false,
+  subscriptionExpiry: null,
+  avatar: "AO",
+};
+
+const MOCK_COURSES = [
+  { id: 1, name: "Algorithms & Data Structures", code: "CS301", credits: 4, score: 78, maxScore: 100, grade: "B+" },
+  { id: 2, name: "Linear Algebra", code: "MTH202", credits: 3, score: 91, maxScore: 100, grade: "A" },
+  { id: 3, name: "Web Engineering", code: "CS304", credits: 3, score: 65, maxScore: 100, grade: "C+" },
+  { id: 4, name: "Database Systems", code: "CS310", credits: 4, score: 83, maxScore: 100, grade: "B+" },
+  { id: 5, name: "Technical Writing", code: "ENG201", credits: 2, score: 88, maxScore: 100, grade: "A-" },
+];
+
+const MOCK_EXPENSES = [
+  { id: 1, description: "Textbooks", amount: 12500, category: "Academics", date: "2024-01-15", icon: "📚" },
+  { id: 2, description: "Cafeteria", amount: 3200, category: "Food", date: "2024-01-18", icon: "🍱" },
+  { id: 3, description: "Transport", amount: 1800, category: "Transport", date: "2024-01-20", icon: "🚌" },
+  { id: 4, description: "Printing & Stationery", amount: 600, category: "Academics", date: "2024-01-22", icon: "🖨️" },
+  { id: 5, description: "Groceries", amount: 4100, category: "Food", date: "2024-01-25", icon: "🛒" },
+  { id: 6, description: "Entertainment", amount: 2800, category: "Leisure", date: "2024-01-28", icon: "🎬" },
+  { id: 7, description: "Internet Data", amount: 1500, category: "Utilities", date: "2024-01-30", icon: "📱" },
+];
+
+const MOCK_TASKS = [
+  { id: 1, title: "CS301 Assignment 3", course: "CS301", dueDate: "2024-02-05", priority: "high", done: false, type: "assignment" },
+  { id: 2, title: "MTH202 Quiz Prep", course: "MTH202", dueDate: "2024-02-03", priority: "medium", done: true, type: "study" },
+  { id: 3, title: "DB Systems Project", course: "CS310", dueDate: "2024-02-10", priority: "high", done: false, type: "project" },
+  { id: 4, title: "Web Eng Lab Report", course: "CS304", dueDate: "2024-02-07", priority: "medium", done: false, type: "assignment" },
+  { id: 5, title: "Tech Writing Draft", course: "ENG201", dueDate: "2024-02-12", priority: "low", done: false, type: "assignment" },
+  { id: 6, title: "Algorithms Exam Revision", course: "CS301", dueDate: "2024-02-15", priority: "high", done: false, type: "study" },
+];
+
+// ─── UTILITY FUNCTIONS ────────────────────────────────────
+const gradeToGP = (score) => {
+  if (score >= 90) return 4.0;
+  if (score >= 80) return 3.5;
+  if (score >= 70) return 3.0;
+  if (score >= 60) return 2.5;
+  if (score >= 50) return 2.0;
+  return 0.0;
+};
+
+const calculateGPA = (courses) => {
+  const totalCredits = courses.reduce((s, c) => s + c.credits, 0);
+  const totalPoints = courses.reduce((s, c) => s + gradeToGP(c.score) * c.credits, 0);
+  return totalCredits > 0 ? (totalPoints / totalCredits).toFixed(2) : "0.00";
+};
+
+const formatNGN = (amount) => `₦${amount.toLocaleString()}`;
+
+const getRiskLevel = (score) => {
+  if (score >= 70) return { level: "Safe", color: "#22c55e", bg: "#dcfce7" };
+  if (score >= 50) return { level: "Watch", color: "#f59e0b", bg: "#fef3c7" };
+  return { level: "At Risk", color: "#ef4444", bg: "#fee2e2" };
+};
+
+// ─── STYLES ────────────────────────────────────────────────
+const styles = `
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;1,9..144,400&display=swap');
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #13161d;
+    --surface2: #1a1e27;
+    --surface3: #21263200;
+    --border: #2a2f3d;
+    --border2: #353b4e;
+    --text: #e8eaf2;
+    --text2: #8a90a8;
+    --text3: #555b70;
+    --accent: #7c6af7;
+    --accent2: #9d8ff8;
+    --accent3: #c4baff;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --blue: #3b82f6;
+    --pink: #ec4899;
+    --cyan: #06b6d4;
+    --font-display: 'Fraunces', Georgia, serif;
+    --font-body: 'DM Sans', system-ui, sans-serif;
+    --radius: 14px;
+    --radius-sm: 8px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+    --shadow-sm: 0 2px 8px rgba(0,0,0,0.3);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app-shell {
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+    background: var(--bg);
+  }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    width: 220px;
+    min-width: 220px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 20px 0;
+    gap: 4px;
+    transition: width 0.3s ease;
+  }
+
+  .sidebar-logo {
+    padding: 0 20px 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 12px;
+  }
+
+  .logo-mark {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .logo-icon {
+    width: 32px;
+    height: 32px;
+    background: linear-gradient(135deg, var(--accent), #a78bfa);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+
+  .logo-text {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: -0.3px;
+  }
+
+  .logo-text span {
+    color: var(--accent2);
+  }
+
+  .nav-section {
+    padding: 0 12px;
+    flex: 1;
+  }
+
+  .nav-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text3);
+    padding: 0 8px 6px;
+    margin-top: 16px;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    color: var(--text2);
+    font-size: 13.5px;
+    font-weight: 450;
+    border: none;
+    background: none;
+    width: 100%;
+    text-align: left;
+    position: relative;
+  }
+
+  .nav-item:hover {
+    background: var(--surface2);
+    color: var(--text);
+  }
+
+  .nav-item.active {
+    background: rgba(124, 106, 247, 0.15);
+    color: var(--accent3);
+  }
+
+  .nav-item.active::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 3px;
+    height: 60%;
+    background: var(--accent);
+    border-radius: 0 3px 3px 0;
+  }
+
+  .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+  .nav-badge {
+    margin-left: auto;
+    background: var(--accent);
+    color: white;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 10px;
+  }
+
+  .sidebar-bottom {
+    padding: 12px;
+    border-top: 1px solid var(--border);
+    margin-top: auto;
+  }
+
+  .user-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  .user-card:hover { background: var(--surface2); }
+
+  .avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), #ec4899);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: white;
+    flex-shrink: 0;
+  }
+
+  .user-info { flex: 1; min-width: 0; }
+  .user-name { font-size: 13px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .user-plan {
+    font-size: 10px;
+    color: var(--text3);
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .premium-badge {
+    background: linear-gradient(90deg, #f59e0b, #f97316);
+    color: white;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    letter-spacing: 0.05em;
+  }
+
+  /* ── MAIN CONTENT ── */
+  .main {
+    flex: 1;
+    overflow-y: auto;
+    background: var(--bg);
+    scrollbar-width: thin;
+    scrollbar-color: var(--border2) transparent;
+  }
+
+  .main::-webkit-scrollbar { width: 4px; }
+  .main::-webkit-scrollbar-track { background: transparent; }
+  .main::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+  .page-header {
+    padding: 28px 32px 0;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .page-title {
+    font-family: var(--font-display);
+    font-size: 26px;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: -0.5px;
+    line-height: 1.2;
+  }
+
+  .page-subtitle {
+    font-size: 13px;
+    color: var(--text2);
+    margin-top: 4px;
+  }
+
+  .page-content {
+    padding: 24px 32px 40px;
+  }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    transition: border-color 0.2s;
+  }
+
+  .card:hover { border-color: var(--border2); }
+
+  .card-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 12px;
+  }
+
+  /* ── STAT CARDS ── */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s, border-color 0.2s;
+  }
+
+  .stat-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--border2);
+  }
+
+  .stat-card::after {
+    content: '';
+    position: absolute;
+    top: 0; right: 0;
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    opacity: 0.06;
+    transform: translate(20px, -20px);
+  }
+
+  .stat-card.gpa::after { background: var(--accent); }
+  .stat-card.budget::after { background: var(--green); }
+  .stat-card.tasks::after { background: var(--amber); }
+  .stat-card.alerts::after { background: var(--red); }
+
+  .stat-icon {
+    font-size: 20px;
+    margin-bottom: 12px;
+    display: block;
+  }
+
+  .stat-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 6px;
+  }
+
+  .stat-value {
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--text);
+  }
+
+  .stat-sub {
+    font-size: 11px;
+    color: var(--text3);
+    margin-top: 6px;
+  }
+
+  .stat-change {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 6px;
+    border-radius: 4px;
+    margin-top: 8px;
+  }
+
+  .stat-change.up { background: rgba(34,197,94,0.12); color: var(--green); }
+  .stat-change.down { background: rgba(239,68,68,0.12); color: var(--red); }
+  .stat-change.neutral { background: rgba(138,144,168,0.12); color: var(--text2); }
+
+  /* ── GRID LAYOUTS ── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .grid-2-1 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+
+  /* ── COURSE LIST ── */
+  .course-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+    transition: opacity 0.2s;
+  }
+
+  .course-item:last-child { border-bottom: none; }
+
+  .course-code {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent2);
+    white-space: nowrap;
+  }
+
+  .course-name {
+    flex: 1;
+    font-size: 13px;
+    font-weight: 450;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .course-score {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .risk-pill {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+
+  /* ── PROGRESS BARS ── */
+  .progress-track {
+    background: var(--surface2);
+    border-radius: 100px;
+    height: 6px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    border-radius: 100px;
+    transition: width 0.6s ease;
+  }
+
+  /* ── BUTTONS ── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 9px 16px;
+    border-radius: var(--radius-sm);
+    font-family: var(--font-body);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+  }
+
+  .btn-primary:hover { background: #6d5de6; transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .btn-secondary:hover { background: var(--surface); border-color: var(--border2); }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--text2);
+  }
+
+  .btn-ghost:hover { background: var(--surface2); color: var(--text); }
+
+  .btn-upgrade {
+    background: linear-gradient(135deg, #f59e0b, #f97316);
+    color: white;
+    box-shadow: 0 4px 12px rgba(245,158,11,0.3);
+  }
+
+  .btn-upgrade:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(245,158,11,0.4);
+  }
+
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+  .btn-lg { padding: 12px 24px; font-size: 14px; font-weight: 600; }
+
+  /* ── INPUTS ── */
+  .input-group { margin-bottom: 16px; }
+
+  .input-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text2);
+    margin-bottom: 6px;
+    letter-spacing: 0.02em;
+  }
+
+  .input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 9px 12px;
+    font-family: var(--font-body);
+    font-size: 13px;
+    color: var(--text);
+    transition: border-color 0.15s;
+    outline: none;
+  }
+
+  .input:focus { border-color: var(--accent); }
+
+  .input::placeholder { color: var(--text3); }
+
+  select.input {
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238a90a8' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    padding-right: 28px;
+  }
+
+  /* ── LOCK OVERLAY ── */
+  .premium-lock {
+    position: relative;
+  }
+
+  .lock-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(13,15,20,0.85);
+    backdrop-filter: blur(3px);
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    z-index: 2;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .lock-overlay:hover { background: rgba(13,15,20,0.9); }
+
+  .lock-icon {
+    font-size: 28px;
+    filter: drop-shadow(0 0 12px rgba(124,106,247,0.6));
+    animation: float 3s ease-in-out infinite;
+  }
+
+  .lock-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .lock-sub {
+    font-size: 11px;
+    color: var(--text2);
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+
+  /* ── MODAL ── */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(6px);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    animation: fadeIn 0.2s ease;
+  }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 20px;
+    width: 100%;
+    max-width: 480px;
+    max-height: 90vh;
+    overflow-y: auto;
+    animation: slideUp 0.25s ease;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.6);
+  }
+
+  .modal-header {
+    padding: 24px 24px 0;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .modal-title {
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: -0.3px;
+  }
+
+  .modal-close {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    width: 28px;
+    height: 28px;
+    cursor: pointer;
+    color: var(--text2);
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .modal-close:hover { color: var(--text); background: var(--surface3); }
+
+  .modal-body { padding: 20px 24px; }
+  .modal-footer {
+    padding: 0 24px 24px;
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+  }
+
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+  /* ── PRICING CARDS ── */
+  .pricing-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 20px 0;
+  }
+
+  .pricing-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+  }
+
+  .pricing-card:hover { border-color: var(--accent); }
+
+  .pricing-card.selected {
+    border-color: var(--accent);
+    background: rgba(124,106,247,0.1);
+  }
+
+  .pricing-card.popular::before {
+    content: 'BEST VALUE';
+    position: absolute;
+    top: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: linear-gradient(90deg, #f59e0b, #f97316);
+    color: white;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 4px;
+    letter-spacing: 0.08em;
+  }
+
+  .pricing-plan { font-size: 13px; font-weight: 600; color: var(--text); }
+
+  .pricing-price {
+    font-family: var(--font-display);
+    font-size: 26px;
+    font-weight: 600;
+    color: var(--text);
+    margin: 8px 0 4px;
+  }
+
+  .pricing-period { font-size: 11px; color: var(--text3); }
+
+  .pricing-features {
+    list-style: none;
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .pricing-features li {
+    font-size: 11px;
+    color: var(--text2);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  /* ── ALERTS ── */
+  .alert-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 10px;
+    margin-bottom: 8px;
+    border: 1px solid transparent;
+  }
+
+  .alert-item.warning {
+    background: rgba(245,158,11,0.08);
+    border-color: rgba(245,158,11,0.2);
+  }
+
+  .alert-item.danger {
+    background: rgba(239,68,68,0.08);
+    border-color: rgba(239,68,68,0.2);
+  }
+
+  .alert-item.info {
+    background: rgba(59,130,246,0.08);
+    border-color: rgba(59,130,246,0.2);
+  }
+
+  .alert-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-top: 4px;
+  }
+
+  .alert-dot.warning { background: var(--amber); }
+  .alert-dot.danger { background: var(--red); }
+  .alert-dot.info { background: var(--blue); }
+
+  .alert-text { font-size: 12.5px; color: var(--text); }
+  .alert-sub { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+  /* ── TASK ITEMS ── */
+  .task-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+
+  .task-item:last-child { border-bottom: none; }
+  .task-item.done { opacity: 0.4; }
+
+  .task-check {
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    border: 2px solid var(--border2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 10px;
+    transition: all 0.15s;
+    cursor: pointer;
+  }
+
+  .task-check.checked {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: white;
+  }
+
+  .task-title { font-size: 13px; color: var(--text); flex: 1; }
+
+  .task-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .task-course {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--accent2);
+    background: rgba(124,106,247,0.12);
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+
+  .priority-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .priority-dot.high { background: var(--red); }
+  .priority-dot.medium { background: var(--amber); }
+  .priority-dot.low { background: var(--green); }
+
+  /* ── EXPENSE ITEMS ── */
+  .expense-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .expense-item:last-child { border-bottom: none; }
+
+  .expense-icon {
+    width: 36px;
+    height: 36px;
+    background: var(--surface2);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+
+  .expense-name { font-size: 13px; color: var(--text); }
+  .expense-category { font-size: 11px; color: var(--text3); }
+  .expense-amount { font-size: 13px; font-weight: 600; color: var(--text); margin-left: auto; }
+
+  /* ── DONUT CHART ── */
+  .donut-wrap {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 8px 0;
+  }
+
+  .donut-svg { flex-shrink: 0; }
+
+  .donut-legend { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+  }
+
+  .legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .legend-name { color: var(--text2); flex: 1; }
+  .legend-pct { font-weight: 600; color: var(--text); }
+
+  /* ── GPA GAUGE ── */
+  .gpa-gauge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 8px 0;
+  }
+
+  .gpa-arc-wrap {
+    position: relative;
+    width: 140px;
+    height: 80px;
+    overflow: hidden;
+  }
+
+  .gpa-value {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--text);
+    text-align: center;
+    line-height: 1;
+  }
+
+  .gpa-scale {
+    font-size: 11px;
+    color: var(--text3);
+    margin-top: 6px;
+  }
+
+  /* ── SECTION HEADER ── */
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .section-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .section-link {
+    font-size: 12px;
+    color: var(--accent2);
+    cursor: pointer;
+    background: none;
+    border: none;
+    transition: color 0.15s;
+  }
+
+  .section-link:hover { color: var(--accent3); }
+
+  /* ── TAG ── */
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 8px;
+    border-radius: 20px;
+  }
+
+  /* ── DIVIDER ── */
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 16px 0;
+  }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    z-index: 200;
+    animation: slideUp 0.25s ease;
+    box-shadow: var(--shadow);
+    max-width: 320px;
+  }
+
+  .toast-icon { font-size: 18px; }
+  .toast-text { font-size: 13px; color: var(--text); }
+
+  /* ── EMPTY STATE ── */
+  .empty-state {
+    text-align: center;
+    padding: 32px 20px;
+    color: var(--text3);
+  }
+
+  .empty-state-icon { font-size: 36px; margin-bottom: 10px; }
+  .empty-state-text { font-size: 13px; }
+
+  /* ── TABS ── */
+  .tabs {
+    display: flex;
+    gap: 2px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 3px;
+    width: fit-content;
+    margin-bottom: 20px;
+  }
+
+  .tab {
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    background: none;
+    border: none;
+    color: var(--text2);
+    transition: all 0.15s;
+  }
+
+  .tab.active {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* ── SPARKLINE ── */
+  .sparkline { display: block; }
+
+  /* ── PAYSTACK PROCESSING ── */
+  .processing-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.8);
+    backdrop-filter: blur(8px);
+    z-index: 300;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+  }
+
+  .spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid var(--border2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .processing-text {
+    font-size: 14px;
+    color: var(--text2);
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 900px) {
+    .sidebar { display: none; }
+    .grid-2 { grid-template-columns: 1fr; }
+    .grid-2-1 { grid-template-columns: 1fr; }
+    .pricing-grid { grid-template-columns: 1fr; }
+    .page-content { padding: 16px 16px 40px; }
+    .page-header { padding: 20px 16px 0; }
+  }
+`;
+
+// ─── COMPONENTS ───────────────────────────────────────────
+
+function GpaGauge({ gpa }) {
+  const pct = (parseFloat(gpa) / 4.0) * 100;
+  const color = pct >= 75 ? "#22c55e" : pct >= 50 ? "#f59e0b" : "#ef4444";
+  const r = 60, cx = 70, cy = 70;
+  const circ = Math.PI * r;
+  const offset = circ * (1 - pct / 100);
+
+  return (
+    <div className="gpa-gauge">
+      <div className="gpa-arc-wrap" style={{ width: 140, height: 80 }}>
+        <svg width="140" height="80" viewBox="0 0 140 80">
+          <path
+            d={`M 10 70 A 60 60 0 0 1 130 70`}
+            fill="none"
+            stroke="rgba(255,255,255,0.05)"
+            strokeWidth="10"
+            strokeLinecap="round"
+          />
+          <path
+            d={`M 10 70 A 60 60 0 0 1 130 70`}
+            fill="none"
+            stroke={color}
+            strokeWidth="10"
+            strokeLinecap="round"
+            strokeDasharray={circ}
+            strokeDashoffset={offset}
+            style={{ transition: "stroke-dashoffset 1s ease, stroke 0.5s" }}
+          />
+        </svg>
+        <div className="gpa-value">{gpa}</div>
+      </div>
+      <div className="gpa-scale">out of 4.0 GPA</div>
+    </div>
+  );
+}
+
+function DonutChart({ data, total }) {
+  const colors = ["#7c6af7", "#22c55e", "#f59e0b", "#3b82f6", "#ec4899", "#06b6d4"];
+  const r = 40, cx = 50, cy = 50;
+  const circ = 2 * Math.PI * r;
+
+  let offset = 0;
+  const slices = data.map((d, i) => {
+    const pct = d.value / total;
+    const dash = circ * pct;
+    const slice = { ...d, dash, offset, color: colors[i % colors.length] };
+    offset += dash;
+    return slice;
+  });
+
+  return (
+    <div className="donut-wrap">
+      <svg className="donut-svg" width="100" height="100" viewBox="0 0 100 100">
+        {slices.map((s, i) => (
+          <circle
+            key={i}
+            cx={cx} cy={cy} r={r}
+            fill="none"
+            stroke={s.color}
+            strokeWidth="12"
+            strokeDasharray={`${s.dash} ${circ - s.dash}`}
+            strokeDashoffset={circ / 4 - s.offset}
+            strokeLinecap="butt"
+          />
+        ))}
+        <circle cx={cx} cy={cy} r={28} fill="var(--surface)" />
+      </svg>
+      <div className="donut-legend">
+        {slices.map((s, i) => (
+          <div className="legend-item" key={i}>
+            <div className="legend-dot" style={{ background: s.color }} />
+            <span className="legend-name">{s.label}</span>
+            <span className="legend-pct">{Math.round((s.value / total) * 100)}%</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Sparkline({ values, color = "#7c6af7", width = 80, height = 30 }) {
+  const max = Math.max(...values), min = Math.min(...values);
+  const pts = values.map((v, i) => {
+    const x = (i / (values.length - 1)) * width;
+    const y = height - ((v - min) / (max - min || 1)) * height;
+    return `${x},${y}`;
+  }).join(" ");
+
+  return (
+    <svg className="sparkline" width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+      <polyline points={pts} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function LockOverlay({ onUpgrade }) {
+  return (
+    <div className="lock-overlay" onClick={onUpgrade}>
+      <span className="lock-icon">🔒</span>
+      <div className="lock-title">Premium Feature</div>
+      <div className="lock-sub">Upgrade to unlock</div>
+    </div>
+  );
+}
+
+function UpgradeModal({ onClose, onPay, processing }) {
+  const [selected, setSelected] = useState("semester");
+
+  const plans = [
+    { id: "monthly", name: "Monthly", price: "₦2,500", period: "/month", features: ["All premium features", "GPA prediction", "Budget insights", "Smart planner"] },
+    { id: "semester", name: "Semester", price: "₦6,000", period: "/semester", popular: true, features: ["Everything in Monthly", "Save ₦9,000", "Priority support", "Exam analytics"] },
+  ];
+
+  return (
+    <div className="modal-backdrop" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal">
+        <div className="modal-header">
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--amber)", marginBottom: 4 }}>⚡ UNILIFE PREMIUM</div>
+            <div className="modal-title">Unlock Your Full Academic Potential</div>
+          </div>
+          <button className="modal-close" onClick={onClose}>✕</button>
+        </div>
+        <div className="modal-body">
+          <div style={{ fontSize: 13, color: "var(--text2)", marginBottom: 4 }}>
+            Get GPA predictions, spending insights, and smart study scheduling. Everything a serious student needs.
+          </div>
+          <div className="pricing-grid">
+            {plans.map(p => (
+              <div
+                key={p.id}
+                className={`pricing-card ${p.popular ? "popular" : ""} ${selected === p.id ? "selected" : ""}`}
+                onClick={() => setSelected(p.id)}
+              >
+                <div className="pricing-plan">{p.name}</div>
+                <div className="pricing-price">{p.price}</div>
+                <div className="pricing-period">{p.period}</div>
+                <ul className="pricing-features">
+                  {p.features.map((f, i) => (
+                    <li key={i}><span style={{ color: "var(--green)" }}>✓</span>{f}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <div style={{ background: "rgba(124,106,247,0.08)", border: "1px solid rgba(124,106,247,0.2)", borderRadius: 8, padding: "10px 12px", fontSize: 12, color: "var(--text2)", display: "flex", gap: 8, alignItems: "flex-start" }}>
+            <span>🔐</span>
+            <span>Payments are processed securely via <strong style={{ color: "var(--text)" }}>Paystack</strong>. Your transaction is verified server-side before access is granted.</span>
+          </div>
+        </div>
+        <div className="modal-footer">
+          <button className="btn btn-ghost" onClick={onClose}>Maybe later</button>
+          <button className="btn btn-upgrade btn-lg" onClick={() => onPay(selected)} disabled={processing}>
+            {processing ? "Processing..." : `Pay with Paystack →`}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AddCourseModal({ onClose, onAdd }) {
+  const [form, setForm] = useState({ name: "", code: "", credits: 3, score: 0 });
+
+  return (
+    <div className="modal-backdrop" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal">
+        <div className="modal-header">
+          <div className="modal-title">Add New Course</div>
+          <button className="modal-close" onClick={onClose}>✕</button>
+        </div>
+        <div className="modal-body">
+          <div className="input-group">
+            <label className="input-label">Course Name</label>
+            <input className="input" placeholder="e.g. Linear Algebra" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
+          </div>
+          <div className="grid-2" style={{ gap: 12 }}>
+            <div className="input-group">
+              <label className="input-label">Course Code</label>
+              <input className="input" placeholder="e.g. MTH202" value={form.code} onChange={e => setForm({ ...form, code: e.target.value.toUpperCase() })} />
+            </div>
+            <div className="input-group">
+              <label className="input-label">Credit Units</label>
+              <select className="input" value={form.credits} onChange={e => setForm({ ...form, credits: parseInt(e.target.value) })}>
+                {[1, 2, 3, 4, 5, 6].map(n => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </div>
+          </div>
+          <div className="input-group">
+            <label className="input-label">Current Score (%)</label>
+            <input type="number" className="input" min={0} max={100} placeholder="0–100" value={form.score} onChange={e => setForm({ ...form, score: Math.min(100, parseInt(e.target.value) || 0) })} />
+          </div>
+        </div>
+        <div className="modal-footer">
+          <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary" onClick={() => { if (form.name && form.code) { onAdd(form); onClose(); } }}>Add Course</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AddExpenseModal({ onClose, onAdd }) {
+  const [form, setForm] = useState({ description: "", amount: "", category: "Food", icon: "💳" });
+  const cats = [
+    { name: "Food", icon: "🍱" }, { name: "Academics", icon: "📚" }, { name: "Transport", icon: "🚌" },
+    { name: "Utilities", icon: "📱" }, { name: "Leisure", icon: "🎬" }, { name: "Health", icon: "🏥" }, { name: "Other", icon: "💳" },
+  ];
+
+  return (
+    <div className="modal-backdrop" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal">
+        <div className="modal-header">
+          <div className="modal-title">Add Expense</div>
+          <button className="modal-close" onClick={onClose}>✕</button>
+        </div>
+        <div className="modal-body">
+          <div className="input-group">
+            <label className="input-label">Description</label>
+            <input className="input" placeholder="What did you spend on?" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
+          </div>
+          <div className="input-group">
+            <label className="input-label">Amount (₦)</label>
+            <input type="number" className="input" placeholder="0" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} />
+          </div>
+          <div className="input-group">
+            <label className="input-label">Category</label>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+              {cats.map(c => (
+                <button
+                  key={c.name}
+                  className="btn btn-secondary btn-sm"
+                  style={form.category === c.name ? { borderColor: "var(--accent)", background: "rgba(124,106,247,0.1)", color: "var(--accent3)" } : {}}
+                  onClick={() => setForm({ ...form, category: c.name, icon: c.icon })}
+                >
+                  {c.icon} {c.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="modal-footer">
+          <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary" onClick={() => { if (form.description && form.amount) { onAdd({ ...form, amount: parseFloat(form.amount) }); onClose(); } }}>Add Expense</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AddTaskModal({ onClose, onAdd, courses }) {
+  const [form, setForm] = useState({ title: "", course: courses[0]?.code || "", dueDate: "", priority: "medium", type: "assignment" });
+
+  return (
+    <div className="modal-backdrop" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="modal">
+        <div className="modal-header">
+          <div className="modal-title">Add Task</div>
+          <button className="modal-close" onClick={onClose}>✕</button>
+        </div>
+        <div className="modal-body">
+          <div className="input-group">
+            <label className="input-label">Task Title</label>
+            <input className="input" placeholder="e.g. Complete Assignment 3" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} />
+          </div>
+          <div className="grid-2" style={{ gap: 12 }}>
+            <div className="input-group">
+              <label className="input-label">Course</label>
+              <select className="input" value={form.course} onChange={e => setForm({ ...form, course: e.target.value })}>
+                {courses.map(c => <option key={c.id} value={c.code}>{c.code}</option>)}
+              </select>
+            </div>
+            <div className="input-group">
+              <label className="input-label">Due Date</label>
+              <input type="date" className="input" value={form.dueDate} onChange={e => setForm({ ...form, dueDate: e.target.value })} />
+            </div>
+          </div>
+          <div className="grid-2" style={{ gap: 12 }}>
+            <div className="input-group">
+              <label className="input-label">Priority</label>
+              <select className="input" value={form.priority} onChange={e => setForm({ ...form, priority: e.target.value })}>
+                <option value="high">🔴 High</option>
+                <option value="medium">🟡 Medium</option>
+                <option value="low">🟢 Low</option>
+              </select>
+            </div>
+            <div className="input-group">
+              <label className="input-label">Type</label>
+              <select className="input" value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}>
+                <option value="assignment">Assignment</option>
+                <option value="study">Study Session</option>
+                <option value="project">Project</option>
+                <option value="exam">Exam</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div className="modal-footer">
+          <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary" onClick={() => { if (form.title) { onAdd({ ...form, done: false }); onClose(); } }}>Add Task</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── PAGES ────────────────────────────────────────────────
+
+function Dashboard({ user, courses, expenses, tasks, onUpgrade, setTab }) {
+  const gpa = calculateGPA(courses);
+  const totalSpent = expenses.reduce((s, e) => s + e.amount, 0);
+  const budget = 50000;
+  const doneTasks = tasks.filter(t => t.done).length;
+  const atRisk = courses.filter(c => c.score < 50).length;
+  const gpaSparkline = [2.8, 3.0, 2.9, 3.2, 3.1, 3.4, parseFloat(gpa)];
+
+  const alerts = [];
+  if (totalSpent > budget * 0.8) alerts.push({ type: "warning", title: "Budget at 80%", sub: `You've spent ${formatNGN(totalSpent)} of your ${formatNGN(budget)} budget.` });
+  courses.filter(c => c.score < 50).forEach(c => alerts.push({ type: "danger", title: `Academic Risk: ${c.code}`, sub: `Your score (${c.score}%) is below the pass mark.` }));
+  if (tasks.filter(t => !t.done).length > 3) alerts.push({ type: "info", title: `${tasks.filter(t => !t.done).length} pending tasks`, sub: "Some are due this week. Stay on track!" });
+
+  const categoryData = Object.entries(
+    expenses.reduce((acc, e) => ({ ...acc, [e.category]: (acc[e.category] || 0) + e.amount }), {})
+  ).map(([label, value]) => ({ label, value }));
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <div className="page-title">Good morning, {user.displayName.split(" ")[0]} 👋</div>
+          <div className="page-subtitle">{new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}</div>
+        </div>
+        {!user.isPremium && (
+          <button className="btn btn-upgrade" onClick={onUpgrade}>⚡ Go Premium</button>
+        )}
+      </div>
+
+      <div className="page-content">
+        <div className="stat-grid">
+          <div className="stat-card gpa" onClick={() => setTab("academics")} style={{ cursor: "pointer" }}>
+            <span className="stat-icon">🎓</span>
+            <div className="stat-label">Current GPA</div>
+            <div className="stat-value">{gpa}</div>
+            <div style={{ marginTop: 8 }}><Sparkline values={gpaSparkline} /></div>
+            <span className="stat-change up">↑ +0.2 this semester</span>
+          </div>
+          <div className="stat-card budget" onClick={() => setTab("budget")} style={{ cursor: "pointer" }}>
+            <span className="stat-icon">💰</span>
+            <div className="stat-label">Budget Used</div>
+            <div className="stat-value">{Math.round((totalSpent / budget) * 100)}%</div>
+            <div className="progress-track" style={{ marginTop: 10 }}>
+              <div className="progress-fill" style={{ width: `${Math.min((totalSpent / budget) * 100, 100)}%`, background: totalSpent > budget * 0.8 ? "var(--amber)" : "var(--green)" }} />
+            </div>
+            <div className="stat-sub">{formatNGN(totalSpent)} of {formatNGN(budget)}</div>
+          </div>
+          <div className="stat-card tasks" onClick={() => setTab("planner")} style={{ cursor: "pointer" }}>
+            <span className="stat-icon">✅</span>
+            <div className="stat-label">Tasks Done</div>
+            <div className="stat-value">{doneTasks}<span style={{ fontSize: 14, color: "var(--text2)", fontFamily: "var(--font-body)" }}>/{tasks.length}</span></div>
+            <div className="progress-track" style={{ marginTop: 10 }}>
+              <div className="progress-fill" style={{ width: `${(doneTasks / tasks.length) * 100}%`, background: "var(--amber)" }} />
+            </div>
+            <div className="stat-sub">{tasks.length - doneTasks} remaining</div>
+          </div>
+          <div className="stat-card alerts">
+            <span className="stat-icon">⚠️</span>
+            <div className="stat-label">Risk Alerts</div>
+            <div className="stat-value">{alerts.length}</div>
+            <div className="stat-sub">{atRisk} course{atRisk !== 1 ? "s" : ""} below pass mark</div>
+            <span className={`stat-change ${alerts.length > 0 ? "down" : "up"}`}>{alerts.length > 0 ? "⚠ Action needed" : "✓ All good"}</span>
+          </div>
+        </div>
+
+        <div className="grid-2-1" style={{ marginBottom: 20 }}>
+          <div className="card">
+            <div className="section-header">
+              <div className="section-title">Alerts & Warnings</div>
+              <span style={{ fontSize: 11, background: "rgba(239,68,68,0.12)", color: "var(--red)", padding: "2px 7px", borderRadius: 10, fontWeight: 600 }}>{alerts.length} active</span>
+            </div>
+            {alerts.length === 0 ? (
+              <div className="empty-state"><div className="empty-state-icon">🎉</div><div className="empty-state-text">No alerts right now. Keep it up!</div></div>
+            ) : alerts.map((a, i) => (
+              <div key={i} className={`alert-item ${a.type}`}>
+                <div className={`alert-dot ${a.type}`} />
+                <div>
+                  <div className="alert-text">{a.title}</div>
+                  <div className="alert-sub">{a.sub}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="card">
+            <div className="card-title">Spending Breakdown</div>
+            {categoryData.length > 0 ? (
+              <DonutChart data={categoryData} total={totalSpent} />
+            ) : (
+              <div className="empty-state"><div className="empty-state-icon">📊</div><div className="empty-state-text">No expenses yet</div></div>
+            )}
+          </div>
+        </div>
+
+        <div className="grid-2">
+          <div className="card">
+            <div className="section-header">
+              <div className="section-title">Recent Courses</div>
+              <button className="section-link" onClick={() => setTab("academics")}>View all →</button>
+            </div>
+            {courses.slice(0, 4).map(c => {
+              const risk = getRiskLevel(c.score);
+              return (
+                <div className="course-item" key={c.id}>
+                  <span className="course-code">{c.code}</span>
+                  <span className="course-name">{c.name}</span>
+                  <span className="course-score">{c.score}%</span>
+                  <span className="risk-pill" style={{ background: risk.bg, color: risk.color }}>{risk.level}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="card">
+            <div className="section-header">
+              <div className="section-title">Upcoming Tasks</div>
+              <button className="section-link" onClick={() => setTab("planner")}>View all →</button>
+            </div>
+            {tasks.filter(t => !t.done).slice(0, 4).map(t => (
+              <div className="task-item" key={t.id}>
+                <div className={`priority-dot ${t.priority}`} />
+                <span className="task-title">{t.title}</span>
+                <span className="task-course">{t.course}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AcademicsPage({ user, courses, setCourses, onUpgrade }) {
+  const [showAdd, setShowAdd] = useState(false);
+  const [activeTab, setActiveTab] = useState("courses");
+  const gpa = calculateGPA(courses);
+
+  const addCourse = (c) => {
+    setCourses([...courses, { ...c, id: Date.now(), grade: c.score >= 90 ? "A" : c.score >= 80 ? "B+" : c.score >= 70 ? "B" : c.score >= 60 ? "C+" : "F" }]);
+  };
+
+  const totalCredits = courses.reduce((s, c) => s + c.credits, 0);
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <div className="page-title">Academics</div>
+          <div className="page-subtitle">Track your courses, scores, and academic performance</div>
+        </div>
+        <button className="btn btn-primary" onClick={() => setShowAdd(true)}>+ Add Course</button>
+      </div>
+
+      <div className="page-content">
+        <div className="stat-grid">
+          <div className="stat-card gpa">
+            <GpaGauge gpa={gpa} />
+          </div>
+          <div className="stat-card">
+            <span className="stat-icon">📚</span>
+            <div className="stat-label">Courses</div>
+            <div className="stat-value">{courses.length}</div>
+            <div className="stat-sub">{totalCredits} credit units total</div>
+          </div>
+          <div className="stat-card">
+            <span className="stat-icon">✅</span>
+            <div className="stat-label">Passing</div>
+            <div className="stat-value">{courses.filter(c => c.score >= 50).length}</div>
+            <div className="stat-sub">of {courses.length} courses</div>
+          </div>
+          <div className="stat-card">
+            <span className="stat-icon">⚠️</span>
+            <div className="stat-label">At Risk</div>
+            <div className="stat-value" style={{ color: courses.filter(c => c.score < 50).length > 0 ? "var(--red)" : "var(--green)" }}>
+              {courses.filter(c => c.score < 50).length}
+            </div>
+            <div className="stat-sub">below 50% mark</div>
+          </div>
+        </div>
+
+        <div className="tabs">
+          {["courses", "prediction", "minimum-score"].map(t => (
+            <button key={t} className={`tab ${activeTab === t ? "active" : ""}`} onClick={() => setActiveTab(t)}>
+              {t === "courses" ? "Courses" : t === "prediction" ? "GPA Prediction 🔒" : "Min. Score Needed 🔒"}
+            </button>
+          ))}
+        </div>
+
+        {activeTab === "courses" && (
+          <div className="card">
+            <div className="section-header">
+              <div className="section-title">All Courses</div>
+              <span style={{ fontSize: 12, color: "var(--text2)" }}>{courses.length} courses</span>
+            </div>
+            {courses.map(c => {
+              const risk = getRiskLevel(c.score);
+              const gp = gradeToGP(c.score);
+              return (
+                <div key={c.id} style={{ padding: "14px 0", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 12 }}>
+                  <span className="course-code">{c.code}</span>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 13, fontWeight: 500, color: "var(--text)", marginBottom: 4 }}>{c.name}</div>
+                    <div className="progress-track" style={{ width: 160 }}>
+                      <div className="progress-fill" style={{ width: `${c.score}%`, background: risk.color }} />
+                    </div>
+                  </div>
+                  <div style={{ textAlign: "right" }}>
+                    <div style={{ fontSize: 16, fontWeight: 700, color: "var(--text)" }}>{c.score}%</div>
+                    <div style={{ fontSize: 11, color: "var(--text3)" }}>{c.credits} units · GP: {gp.toFixed(1)}</div>
+                  </div>
+                  <span className="risk-pill" style={{ background: risk.bg, color: risk.color, minWidth: 64, textAlign: "center" }}>{risk.level}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {(activeTab === "prediction" || activeTab === "minimum-score") && (
+          <div className="card premium-lock" style={{ minHeight: 280 }}>
+            <div style={{ filter: "blur(3px)", opacity: 0.3, pointerEvents: "none" }}>
+              {activeTab === "prediction" ? (
+                <div>
+                  <div className="section-title" style={{ marginBottom: 12 }}>GPA Prediction Engine</div>
+                  {courses.map(c => (
+                    <div key={c.id} style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 0", borderBottom: "1px solid var(--border)" }}>
+                      <span className="course-code">{c.code}</span>
+                      <span style={{ flex: 1, fontSize: 13 }}>{c.name}</span>
+                      <span style={{ fontSize: 13, color: "var(--accent2)" }}>Predicted: {Math.min(100, c.score + 5)}% → {(gradeToGP(Math.min(100, c.score + 5)) * c.credits).toFixed(1)} GP</span>
+                    </div>
+                  ))}
+                  <div style={{ marginTop: 16, padding: 12, background: "var(--surface2)", borderRadius: 8 }}>
+                    <div style={{ fontSize: 13 }}>Projected Final GPA: <strong>3.65</strong> (if current trend continues)</div>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <div className="section-title" style={{ marginBottom: 12 }}>Minimum Score to Pass</div>
+                  {courses.map(c => (
+                    <div key={c.id} style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 0", borderBottom: "1px solid var(--border)" }}>
+                      <span className="course-code">{c.code}</span>
+                      <span style={{ flex: 1, fontSize: 13 }}>{c.name}</span>
+                      <span style={{ fontSize: 13, color: "var(--amber)" }}>Need {Math.max(0, 50 - c.score + 15)}% on final exam</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <LockOverlay onUpgrade={onUpgrade} />
+          </div>
+        )}
+      </div>
+
+      {showAdd && <AddCourseModal onClose={() => setShowAdd(false)} onAdd={addCourse} />}
+    </div>
+  );
+}
+
+function BudgetPage({ user, expenses, setExpenses, onUpgrade }) {
+  const [showAdd, setShowAdd] = useState(false);
+  const budget = 50000;
+  const totalSpent = expenses.reduce((s, e) => s + e.amount, 0);
+  const remaining = budget - totalSpent;
+
+  const categoryData = Object.entries(
+    expenses.reduce((acc, e) => ({ ...acc, [e.category]: (acc[e.category] || 0) + e.amount }), {})
+  ).map(([label, value]) => ({ label, value }));
+
+  const addExpense = (e) => setExpenses([{ ...e, id: Date.now(), date: new Date().toISOString().split("T")[0] }, ...expenses]);
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <div className="page-title">Budget</div>
+          <div className="page-subtitle">Track your spending and manage finances</div>
+        </div>
+        <button className="btn btn-primary" onClick={() => setShowAdd(true)}>+ Add Expense</button>
+      </div>
+
+      <div className="page-content">
+        <div className="stat-grid">
+          <div className="stat-card budget">
+            <span className="stat-icon">💰</span>
+            <div className="stat-label">Monthly Budget</div>
+            <div className="stat-value" style={{ fontSize: 22 }}>{formatNGN(budget)}</div>
+            <div className="progress-track" style={{ marginTop: 10 }}>
+              <div className="progress-fill" style={{ width: `${Math.min((totalSpent / budget) * 100, 100)}%`, background: totalSpent > budget * 0.8 ? "var(--amber)" : "var(--green)" }} />
+            </div>
+            <div className="stat-sub">{Math.round((totalSpent / budget) * 100)}% used</div>
+          </div>
+          <div className="stat-card">
+            <span className="stat-icon">📤</span>
+            <div className="stat-label">Total Spent</div>
+            <div className="stat-value" style={{ fontSize: 22, color: "var(--red)" }}>{formatNGN(totalSpent)}</div>
+            <div className="stat-sub">{expenses.length} transactions</div>
+          </div>
+          <div className="stat-card">
+            <span className="stat-icon">💵</span>
+            <div className="stat-label">Remaining</div>
+            <div className="stat-value" style={{ fontSize: 22, color: remaining < 0 ? "var(--red)" : "var(--green)" }}>{formatNGN(Math.abs(remaining))}</div>
+            <div className="stat-sub">{remaining < 0 ? "⚠ Over budget!" : "left to spend"}</div>
+          </div>
+        </div>
+
+        <div className="grid-2-1" style={{ marginBottom: 20 }}>
+          <div className="card">
+            <div className="section-header">
+              <div className="section-title">Transactions</div>
+              <span style={{ fontSize: 12, color: "var(--text2)" }}>{expenses.length} items</span>
+            </div>
+            {expenses.map(e => (
+              <div key={e.id} className="expense-item">
+                <div className="expense-icon">{e.icon}</div>
+                <div>
+                  <div className="expense-name">{e.description}</div>
+                  <div className="expense-category">{e.category} · {e.date}</div>
+                </div>
+                <div className="expense-amount">{formatNGN(e.amount)}</div>
+              </div>
+            ))}
+          </div>
+
+          <div>
+            <div className="card" style={{ marginBottom: 16 }}>
+              <div className="card-title">By Category</div>
+              <DonutChart data={categoryData} total={totalSpent} />
+            </div>
+
+            <div className="card premium-lock" style={{ minHeight: 160 }}>
+              <div style={{ filter: "blur(2px)", opacity: 0.3, pointerEvents: "none" }}>
+                <div className="card-title">Budget Insights</div>
+                <div style={{ fontSize: 12, color: "var(--amber)", marginBottom: 6 }}>⚠ Food spending is 32% above avg</div>
+                <div style={{ fontSize: 12, color: "var(--green)" }}>✓ Academic expenses are within range</div>
+                <div style={{ fontSize: 12, color: "var(--text2)", marginTop: 6 }}>Projected month-end: ₦47,800</div>
+              </div>
+              <LockOverlay onUpgrade={onUpgrade} />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {showAdd && <AddExpenseModal onClose={() => setShowAdd(false)} onAdd={addExpense} />}
+    </div>
+  );
+}
+
+function PlannerPage({ user, tasks, setTasks, courses, onUpgrade }) {
+  const [showAdd, setShowAdd] = useState(false);
+  const [view, setView] = useState("list");
+  const pending = tasks.filter(t => !t.done);
+  const done = tasks.filter(t => t.done);
+
+  const toggleTask = (id) => setTasks(tasks.map(t => t.id === id ? { ...t, done: !t.done } : t));
+  const addTask = (t) => setTasks([{ ...t, id: Date.now() }, ...tasks]);
+
+  const typeIcon = { assignment: "📝", study: "📖", project: "🔨", exam: "📋" };
+
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <div className="page-title">Planner</div>
+          <div className="page-subtitle">Manage your tasks and study schedule</div>
+        </div>
+        <button className="btn btn-primary" onClick={() => setShowAdd(true)}>+ Add Task</button>
+      </div>
+
+      <div className="page-content">
+        <div className="stat-grid" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
+          <div className="stat-card">
+            <span className="stat-icon">📋</span>
+            <div className="stat-label">Total Tasks</div>
+            <div className="stat-value">{tasks.length}</div>
+          </div>
+          <div className="stat-card tasks">
+            <span className="stat-icon">⏳</span>
+            <div className="stat-label">Pending</div>
+            <div className="stat-value">{pending.length}</div>
+          </div>
+          <div className="stat-card">
+            <span className="stat-icon">✅</span>
+            <div className="stat-label">Completed</div>
+            <div className="stat-value" style={{ color: "var(--green)" }}>{done.length}</div>
+          </div>
+        </div>
+
+        <div className="grid-2">
+          <div className="card">
+            <div className="section-header">
+              <div className="section-title">Pending ({pending.length})</div>
+            </div>
+            {pending.length === 0 ? (
+              <div className="empty-state"><div className="empty-state-icon">🎉</div><div className="empty-state-text">All caught up!</div></div>
+            ) : pending.map(t => (
+              <div key={t.id} className="task-item">
+                <div className={`task-check ${t.done ? "checked" : ""}`} onClick={() => toggleTask(t.id)}>{t.done ? "✓" : ""}</div>
+                <span style={{ fontSize: 14, marginRight: 4 }}>{typeIcon[t.type] || "📝"}</span>
+                <span className="task-title">{t.title}</span>
+                <div className="task-meta">
+                  <span className="task-course">{t.course}</span>
+                  <div className={`priority-dot ${t.priority}`} />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div>
+            <div className="card" style={{ marginBottom: 16 }}>
+              <div className="section-header">
+                <div className="section-title">Completed ({done.length})</div>
+              </div>
+              {done.slice(0, 4).map(t => (
+                <div key={t.id} className="task-item done">
+                  <div className="task-check checked" onClick={() => toggleTask(t.id)}>✓</div>
+                  <span className="task-title" style={{ textDecoration: "line-through" }}>{t.title}</span>
+                  <span className="task-course">{t.course}</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="card premium-lock" style={{ minHeight: 160 }}>
+              <div style={{ filter: "blur(2px)", opacity: 0.3, pointerEvents: "none" }}>
+                <div className="card-title">Smart Study Planner</div>
+                <div style={{ fontSize: 12, color: "var(--text2)", marginBottom: 8 }}>AI-powered schedule based on your deadlines and performance</div>
+                <div style={{ background: "var(--surface2)", borderRadius: 8, padding: 10 }}>
+                  <div style={{ fontSize: 12, marginBottom: 4 }}>📅 Today: 2h CS301, 1h MTH202</div>
+                  <div style={{ fontSize: 12 }}>📅 Tomorrow: 3h CS310 Project</div>
+                </div>
+              </div>
+              <LockOverlay onUpgrade={onUpgrade} />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {showAdd && <AddTaskModal onClose={() => setShowAdd(false)} onAdd={addTask} courses={courses} />}
+    </div>
+  );
+}
+
+function ProfilePage({ user, setUser, onUpgrade }) {
+  return (
+    <div>
+      <div className="page-header">
+        <div>
+          <div className="page-title">Profile</div>
+          <div className="page-subtitle">Your account and subscription details</div>
+        </div>
+      </div>
+
+      <div className="page-content">
+        <div className="grid-2">
+          <div>
+            <div className="card" style={{ marginBottom: 16 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 20 }}>
+                <div className="avatar" style={{ width: 56, height: 56, fontSize: 20, flexShrink: 0 }}>{user.avatar}</div>
+                <div>
+                  <div style={{ fontSize: 18, fontWeight: 600, color: "var(--text)", fontFamily: "var(--font-display)" }}>{user.displayName}</div>
+                  <div style={{ fontSize: 13, color: "var(--text2)" }}>{user.email}</div>
+                  <div style={{ marginTop: 6 }}>
+                    {user.isPremium ? (
+                      <span className="premium-badge">⚡ PREMIUM</span>
+                    ) : (
+                      <span style={{ fontSize: 11, color: "var(--text3)", background: "var(--surface2)", padding: "2px 8px", borderRadius: 4, border: "1px solid var(--border)" }}>FREE PLAN</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="divider" />
+
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                {[
+                  { label: "University", value: "University of Lagos" },
+                  { label: "Department", value: "Computer Science" },
+                  { label: "Level", value: "300 Level" },
+                  { label: "Student ID", value: "19/CS/0042" },
+                ].map(item => (
+                  <div key={item.label} style={{ display: "flex", justifyContent: "space-between" }}>
+                    <span style={{ fontSize: 12, color: "var(--text3)" }}>{item.label}</span>
+                    <span style={{ fontSize: 12, color: "var(--text)" }}>{item.value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="card">
+              <div className="card-title">Subscription</div>
+              {user.isPremium ? (
+                <div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+                    <span style={{ fontSize: 20 }}>⚡</span>
+                    <div>
+                      <div style={{ fontSize: 14, fontWeight: 600, color: "var(--amber)" }}>Premium Active</div>
+                      <div style={{ fontSize: 11, color: "var(--text3)" }}>Expires: {user.subscriptionExpiry || "Aug 31, 2024"}</div>
+                    </div>
+                  </div>
+                  <button className="btn btn-secondary btn-sm" style={{ width: "100%" }}>Manage Subscription</button>
+                </div>
+              ) : (
+                <div>
+                  <div style={{ fontSize: 13, color: "var(--text2)", marginBottom: 14, lineHeight: 1.6 }}>
+                    You're on the <strong style={{ color: "var(--text)" }}>Free Plan</strong>. Upgrade to unlock GPA prediction, budget insights, and smart scheduling.
+                  </div>
+                  <button className="btn btn-upgrade" style={{ width: "100%" }} onClick={onUpgrade}>
+                    ⚡ Upgrade to Premium
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <div className="card" style={{ marginBottom: 16 }}>
+              <div className="card-title">Premium Features</div>
+              {[
+                { icon: "🎯", name: "GPA Prediction", desc: "AI-powered grade forecasting", locked: !user.isPremium },
+                { icon: "📊", name: "Min. Score Calculator", desc: "Know what you need to pass", locked: !user.isPremium },
+                { icon: "💡", name: "Budget Insights", desc: "Smart spending analysis", locked: !user.isPremium },
+                { icon: "⚠️", name: "Overspending Alerts", desc: "Real-time budget warnings", locked: !user.isPremium },
+                { icon: "🧠", name: "Smart Study Planner", desc: "AI-generated schedules", locked: !user.isPremium },
+                { icon: "📈", name: "Academic Analytics", desc: "Performance trends & reports", locked: !user.isPremium },
+              ].map((f, i) => (
+                <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 0", borderBottom: "1px solid var(--border)" }}>
+                  <span style={{ fontSize: 20 }}>{f.locked ? "🔒" : f.icon}</span>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 13, fontWeight: 500, color: f.locked ? "var(--text3)" : "var(--text)" }}>{f.name}</div>
+                    <div style={{ fontSize: 11, color: "var(--text3)" }}>{f.desc}</div>
+                  </div>
+                  <span style={{ fontSize: 10, fontWeight: 600, color: f.locked ? "var(--text3)" : "var(--green)", background: f.locked ? "var(--surface2)" : "rgba(34,197,94,0.1)", padding: "2px 7px", borderRadius: 10 }}>
+                    {f.locked ? "LOCKED" : "ACTIVE"}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="card" style={{ background: "rgba(124,106,247,0.05)", border: "1px solid rgba(124,106,247,0.15)" }}>
+              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.07em", textTransform: "uppercase", color: "var(--accent2)", marginBottom: 8 }}>🔐 Security Notice</div>
+              <div style={{ fontSize: 12, color: "var(--text2)", lineHeight: 1.7 }}>
+                Your premium status is verified server-side via our secure backend. All payments are processed through <strong style={{ color: "var(--text)" }}>Paystack</strong> and verified before access is granted. We never store your payment details.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── PAYSTACK SIMULATION ──────────────────────────────────
+// In production: call real Paystack Inline JS
+// Backend: POST /api/verify-payment { reference } → Firebase update
+function simulatePaystack(plan, email, onSuccess, onFailure) {
+  // This simulates the Paystack popup + backend verification flow
+  // Real flow:
+  // 1. Load https://js.paystack.co/v1/inline.js
+  // 2. PaystackPop.setup({ key, email, amount, onSuccess: ref => fetch('/api/verify-payment', { body: { reference: ref } }) })
+  // 3. Backend verifies with https://api.paystack.co/transaction/verify/:reference
+  // 4. Backend updates Firebase: isPremium = true, subscriptionExpiry = date
+  // 5. Frontend reads updated user from Firebase Auth custom claims or Firestore
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      resolve({ reference: `PSK_REF_${Date.now()}`, status: "success" });
+    }, 2200);
+  });
+}
+
+// ─── MAIN APP ─────────────────────────────────────────────
+export default function UniLifeApp() {
+  const [user, setUser] = useState(MOCK_USER);
+  const [courses, setCourses] = useState(MOCK_COURSES);
+  const [expenses, setExpenses] = useState(MOCK_EXPENSES);
+  const [tasks, setTasks] = useState(MOCK_TASKS);
+  const [tab, setTab] = useState("dashboard");
+  const [showUpgrade, setShowUpgrade] = useState(false);
+  const [processing, setProcessing] = useState(false);
+  const [toast, setToast] = useState(null);
+
+  const showToast = (msg, icon = "✅") => {
+    setToast({ msg, icon });
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const handleUpgrade = () => setShowUpgrade(true);
+
+  const handlePay = async (plan) => {
+    setProcessing(true);
+    setShowUpgrade(false);
+    try {
+      // Simulate Paystack payment + backend verification
+      const result = await simulatePaystack(plan, user.email);
+      if (result.status === "success") {
+        // In production: POST to /api/verify-payment and read updated Firebase user
+        const expiry = plan === "monthly"
+          ? new Date(Date.now() + 30 * 86400000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+          : new Date(Date.now() + 120 * 86400000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+        setUser(u => ({ ...u, isPremium: true, subscriptionExpiry: expiry }));
+        showToast("Premium activated! All features unlocked. 🎉", "⚡");
+      }
+    } catch (e) {
+      showToast("Payment failed. Please try again.", "❌");
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const navItems = [
+    { id: "dashboard", label: "Dashboard", icon: "⊞" },
+    { id: "academics", label: "Academics", icon: "🎓" },
+    { id: "budget", label: "Budget", icon: "💰" },
+    { id: "planner", label: "Planner", icon: "📋" },
+    { id: "profile", label: "Profile", icon: "👤" },
+  ];
+
+  return (
+    <>
+      <style>{styles}</style>
+      <div className="app-shell">
+        {/* Sidebar */}
+        <aside className="sidebar">
+          <div className="sidebar-logo">
+            <div className="logo-mark">
+              <div className="logo-icon">🎓</div>
+              <div className="logo-text">Uni<span>life</span></div>
+            </div>
+          </div>
+
+          <nav className="nav-section">
+            <div className="nav-label">Main</div>
+            {navItems.map(n => (
+              <button
+                key={n.id}
+                className={`nav-item ${tab === n.id ? "active" : ""}`}
+                onClick={() => setTab(n.id)}
+              >
+                <span className="nav-icon">{n.icon}</span>
+                {n.label}
+                {n.id === "planner" && tasks.filter(t => !t.done).length > 0 && (
+                  <span className="nav-badge">{tasks.filter(t => !t.done).length}</span>
+                )}
+              </button>
+            ))}
+          </nav>
+
+          <div className="sidebar-bottom">
+            {!user.isPremium && (
+              <button className="btn btn-upgrade" style={{ width: "100%", marginBottom: 10 }} onClick={handleUpgrade}>
+                ⚡ Upgrade
+              </button>
+            )}
+            <div className="user-card" onClick={() => setTab("profile")}>
+              <div className="avatar">{user.avatar}</div>
+              <div className="user-info">
+                <div className="user-name">{user.displayName}</div>
+                <div className="user-plan">
+                  {user.isPremium ? <span className="premium-badge">PREMIUM</span> : "Free Plan"}
+                </div>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        {/* Main content */}
+        <main className="main">
+          {tab === "dashboard" && (
+            <Dashboard user={user} courses={courses} expenses={expenses} tasks={tasks} onUpgrade={handleUpgrade} setTab={setTab} />
+          )}
+          {tab === "academics" && (
+            <AcademicsPage user={user} courses={courses} setCourses={setCourses} onUpgrade={handleUpgrade} />
+          )}
+          {tab === "budget" && (
+            <BudgetPage user={user} expenses={expenses} setExpenses={setExpenses} onUpgrade={handleUpgrade} />
+          )}
+          {tab === "planner" && (
+            <PlannerPage user={user} tasks={tasks} setTasks={setTasks} courses={courses} onUpgrade={handleUpgrade} />
+          )}
+          {tab === "profile" && (
+            <ProfilePage user={user} setUser={setUser} onUpgrade={handleUpgrade} />
+          )}
+        </main>
+      </div>
+
+      {/* Modals */}
+      {showUpgrade && (
+        <UpgradeModal onClose={() => setShowUpgrade(false)} onPay={handlePay} processing={processing} />
+      )}
+
+      {/* Processing overlay */}
+      {processing && (
+        <div className="processing-overlay">
+          <div className="spinner" />
+          <div className="processing-text">Verifying payment with Paystack...</div>
+          <div style={{ fontSize: 11, color: "var(--text3)" }}>This may take a few seconds</div>
+        </div>
+      )}
+
+      {/* Toast */}
+      {toast && (
+        <div className="toast">
+          <span className="toast-icon">{toast.icon}</span>
+          <span className="toast-text">{toast.msg}</span>
+        </div>
+      )}
+    </>
+  );
+}
